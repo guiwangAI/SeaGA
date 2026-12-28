@@ -1,7 +1,9 @@
 """Shared readers and writers for scene metadata and tensor files."""
 
+from contextlib import contextmanager
 import hashlib
 import json
+import os
 
 
 def js(path):
@@ -27,3 +29,22 @@ def save_tensor(obj, path):
     temp = path.with_suffix('.pt.part')
     torch.save(obj, temp)
     temp.replace(path)
+
+
+@contextmanager
+def exclusive_lock(path):
+    """Fail immediately if another process owns the training lock."""
+    with path.open('a+b') as lock:
+        if os.name == 'nt':
+            import msvcrt
+            lock.seek(0)
+            msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            try:
+                yield
+            finally:
+                lock.seek(0)
+                msvcrt.locking(lock.fileno(), msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            yield  # Closing the file releases flock.

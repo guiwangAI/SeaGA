@@ -6,7 +6,7 @@ import numpy as np
 import torch
 
 from seaga.io import js
-from seaga.paths import NATIVE
+from seaga.native import load_library
 from seaga.rendering.water import Supported
 
 
@@ -52,7 +52,7 @@ class Detail(Supported):
             for i in (8, 32)
         ]
         self.trust = trust
-        self.response = ctypes.CDLL(str(NATIVE / 'water.so')).radiometric
+        self.response = load_library('water').radiometric
         self.response.argtypes = (
             [ctypes.c_int] * 2 + [ctypes.c_void_p] * 9
             + [ctypes.c_float] * 4 + [ctypes.c_void_p] * 5

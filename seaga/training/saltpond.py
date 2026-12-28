@@ -1,7 +1,6 @@
 """Main streamed SaltPond geometry training. Run via python -m seaga train saltpond."""
 
 import argparse
-import fcntl
 import json
 import random
 from pathlib import Path
@@ -16,7 +15,7 @@ from seaga.cpcd.initialization import init_cloud
 from seaga.data.camera import cam
 from seaga.data.scene import Data
 from seaga.gcds.supervision import depth_loss, depth_targets
-from seaga.io import sha
+from seaga.io import exclusive_lock, sha
 from seaga.paths import paths_for, steps_for
 from seaga.training.medium import KIND, Medium, config, sync
 
@@ -25,7 +24,7 @@ STEPS = steps_for('saltpond', 'final')
 
 
 def schedule():
-    """Rescale relative phase boundaries for the 20k SaltPond run."""
+    """Rescale relative phase boundaries for the configured SaltPond schedule."""
     cfg = config()
     original = cfg.iterations
     for key in ('position_lr_max_steps', 'opacity_reset_interval',
@@ -94,8 +93,7 @@ def run():
     name, phase, total = 'saltpond', 'final', STEPS
     folder = paths_for(name).geometry(phase)
     folder.mkdir(parents=True, exist_ok=True)
-    with (folder / 'training.lock').open('a') as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    with exclusive_lock(folder / 'training.lock'):
         if (folder / 'model.json').exists():
             raise FileExistsError(folder)
         train(name, phase, total, folder)

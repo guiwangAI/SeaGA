@@ -1,9 +1,5 @@
 """Build the SeaGA warp rasterizer on top of the shared inference patches."""
-from pathlib import Path
-
-ROOT = Path(__file__).resolve().parents[1]
-NATIVE = ROOT / 'seaga' / 'native'
-from build_surface import build
+from build_surface import main
 
 
 def patch_warp(forward, host):
@@ -81,4 +77,4 @@ __global__ void rasterizeWide(const unsigned* queue, const float2* pos,const flo
 
 
 if __name__ == '__main__':
-    build(NATIVE / 'raster_warp.so', patch_warp)
+    main('raster_warp', patch_warp)

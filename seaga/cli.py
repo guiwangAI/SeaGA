@@ -26,6 +26,10 @@ COMMANDS = {
 }
 
 
+def format_command(cmd):
+    return subprocess.list2cmdline(cmd) if os.name == 'nt' else shlex.join(cmd)
+
+
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(prog='python -m seaga', description=__doc__)
     parser.add_argument('--output', type=Path, default=DEFAULT_OUTPUT,
@@ -103,14 +107,14 @@ class Pipeline:
             raise ValueError(f'Missing SeaGA module: {entry}')
         cmd = [sys.executable, '-u', '-m', module, *map(str, params)]
         if self.args.dry_run:
-            print(shlex.join(cmd))
+            print(format_command(cmd))
             return
         # A marker alone cannot prove that a model or a shared copy is complete.
         if outputs and outputs[0].exists():
             require(outputs, 'Incomplete cached stage. Restore its files or use a fresh output directory.')
             print('Reusing', outputs[0], flush=True)
             return
-        print('>', shlex.join(cmd), flush=True)
+        print('>', format_command(cmd), flush=True)
         subprocess.run(cmd, cwd=ROOT, env=self.env, check=True)
         require(outputs, f'Check the output of {module}.')
 
@@ -238,4 +242,4 @@ def main(argv=None):
     except (ValueError, OSError) as exc:
         sys.exit(f'SeaGA: {exc}')
     except subprocess.CalledProcessError as exc:
-        sys.exit(f'SeaGA: stage failed ({exc.returncode}): {shlex.join(exc.cmd)}')
+        sys.exit(f'SeaGA: stage failed ({exc.returncode}): {format_command(exc.cmd)}')

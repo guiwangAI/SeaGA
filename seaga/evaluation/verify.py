@@ -94,7 +94,7 @@ class Audit:
         if event in ('os.listdir', 'os.scandir'):
             if p == HERE.parents[1] or project or library or p == self.cwd or self.cwd in p.parents:
                 return
-        elif (project or library) and p.suffix.lower() in {'.py', '.pyc', '.so', '.pyd'}:
+        elif (project or library) and p.suffix.lower() in {'.py', '.pyc', '.so', '.pyd', '.dll'}:
             if project:
                 self.sources.add(str(p))
             return
@@ -111,7 +111,7 @@ def render_child(folder, poses):
     project = HERE.parents[1]
     code = {project / 'seaga', project / 'third_party'}
     libraries = {Path(p).resolve() for p in sys.path if p and Path(p).is_dir()
-                 and (Path(p).name in ('site-packages', 'dist-packages', 'lib-dynload')
+                 and (Path(p).name in ('site-packages', 'dist-packages', 'lib-dynload', 'DLLs')
                       or Path(p).resolve() == Path(os.__file__).resolve().parent)}
     hook = Audit(folder, poses, code, libraries)
     sys.addaudithook(hook)

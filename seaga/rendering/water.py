@@ -5,7 +5,7 @@ import ctypes
 import torch
 from torch.nn import functional as F
 
-from seaga.paths import NATIVE
+from seaga.native import load_library
 from seaga.rendering.splat import CloudRenderer
 
 
@@ -23,7 +23,7 @@ class Supported(CloudRenderer):
                        xy.expand_as(dirs[..., :2]), rr.expand_as(dirs[..., :1])), -1)
         m = self.mat.water(inp)
         self.field = torch.cat((torch.sigmoid(m[..., :3]), F.softplus(m[..., 3:])), 3).permute(0, 3, 1, 2).contiguous()
-        self.adjust = ctypes.CDLL(str(NATIVE / 'field.so')).confidence
+        self.adjust = load_library('field').confidence
         self.adjust.argtypes = [ctypes.c_void_p] * 3
         self.adjust.restype = ctypes.c_int
         return self

@@ -98,9 +98,9 @@ def replace(text, before, after):
 
 def patched_sources(src):
     root = src / 'cuda_rasterizer'
-    f = (root/'forward.cu').read_text()
-    b = (root/'backward.cu').read_text()
-    h = (root/'rasterizer_impl.cu').read_text()
+    f = (root/'forward.cu').read_text(encoding='utf8')
+    b = (root/'backward.cu').read_text(encoding='utf8')
+    h = (root/'rasterizer_impl.cu').read_text(encoding='utf8')
     for s in (f,b):
         if 'if (alpha < 1.0f / 255.0f)' not in s:
             raise ValueError('Expected the 3DGS 1/255 alpha threshold')
@@ -126,14 +126,15 @@ def patched_sources(src):
     rg = 'uint2 range = ranges[block.group_index().y * horizontal_blocks + block.group_index().x];'
     b = replace(b, 'const ' + rg, rg + SHORTEN)
     b = replace(b, '#include "auxiliary.h"', '#include "auxiliary.h"\n' + REDUCE)
-    setup = (src/'setup.py').read_text().replace(ORIGINAL, PACKAGE)
+    setup = (src/'setup.py').read_text(encoding='utf8').replace(ORIGINAL, PACKAGE)
     setup = replace(setup, PACKAGE+'._C"', PACKAGE+'._C_tiles"')
-    setup = replace(setup, "'build_ext': BuildExtension", "'build_ext': BuildExtension.with_options(use_ninja=False)")
-    wrapper = (src/ORIGINAL/'__init__.py').read_text()
+    if os.name != 'nt':
+        setup = replace(setup, "'build_ext': BuildExtension", "'build_ext': BuildExtension.with_options(use_ninja=False)")
+    wrapper = (src/ORIGINAL/'__init__.py').read_text(encoding='utf8')
     wrapper = replace(wrapper, 'from . import _C', 'from . import _C_tiles as _C')
     return {'cuda_rasterizer/forward.cu': f, 'cuda_rasterizer/backward.cu': b,
             'cuda_rasterizer/rasterizer_impl.cu': h,
-            'cuda_rasterizer/auxiliary.h': (root/'auxiliary.h').read_text()+'\n'+TILE,
+            'cuda_rasterizer/auxiliary.h': (root/'auxiliary.h').read_text(encoding='utf8')+'\n'+TILE,
             'setup.py': setup, PACKAGE+'/__init__.py': wrapper}
 
 
@@ -164,9 +165,9 @@ def main():
             shutil.copy2(src/rel,stage/rel)
         shutil.copytree(src/'cuda_rasterizer',stage/'cuda_rasterizer')
         (stage/'third_party').mkdir()
-        (stage/'third_party/glm').symlink_to(glm, target_is_directory=True)
+        shutil.copytree(glm, stage/'third_party/glm')
         for rel, data in patch.items():
-            (stage/rel).write_text(data)
+            (stage/rel).write_text(data, encoding='utf8')
         subprocess.run([sys.executable,'setup.py','build_ext','--inplace'],cwd=stage,check=True)
         subprocess.run([sys.executable,'-B','-c',
                         'import torch, tile_rasterizer as t; print(t._C.__file__); '

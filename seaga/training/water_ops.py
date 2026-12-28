@@ -9,9 +9,9 @@ import math
 
 import torch
 
-from seaga.paths import NATIVE
+from seaga.native import load_library
 
-op = ctypes.CDLL(str(NATIVE / 'train_field.so')).train_field_view
+op = load_library('train_field').train_field_view
 ptr = ctypes.c_void_p
 op.argtypes = [ptr, ctypes.c_int] + [ctypes.c_float] * 3 + [ptr] * 8
 op.restype = ctypes.c_int

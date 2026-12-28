@@ -5,7 +5,7 @@ import ctypes
 import numpy as np
 import torch
 
-from seaga.paths import NATIVE
+from seaga.native import load_library
 
 eps = torch.finfo(torch.float32).eps
 
@@ -45,8 +45,7 @@ class Project:
         self.net = net
         self.bias = net.mean.flatten().contiguous()
         self.scale = net.sd.reciprocal().flatten().contiguous()
-        kernel = NATIVE / 'project.so'
-        self.fn = ctypes.CDLL(str(kernel)).project
+        self.fn = load_library('project').project
         cp = ctypes.c_void_p
         self.fn.argtypes = [cp, ctypes.c_int, ctypes.c_int, ctypes.c_float, ctypes.c_float] + [cp] * 8
         self.fn.restype = ctypes.c_int

@@ -11,7 +11,7 @@ from utils.sh_utils import SH2RGB
 
 from seaga.gcds.consistency import imggrid
 from seaga.io import js, load_tensor
-from seaga.paths import NATIVE
+from seaga.native import load_library
 from seaga.rendering.rasterizer import Painter
 from seaga.training.medium import Medium, sensor
 from seaga.wptf.projection import Static
@@ -19,7 +19,7 @@ from seaga.wptf.projection import Static
 
 class Paint(Painter):
     def __init__(self):
-        src = ctypes.CDLL(str(NATIVE / 'surface.so'))
+        src = load_library('surface')
         super().__init__(src)
         p = ctypes.c_void_p
         self.fill = src.emission

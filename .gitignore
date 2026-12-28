@@ -5,6 +5,12 @@ __pycache__/
 
 # C extensions
 *.so
+*.dll
+*.exp
+*.lib
+*.obj
+/seaga/native/tile_rasterizer/
+/outputs/
 
 # Distribution / packaging
 .Python

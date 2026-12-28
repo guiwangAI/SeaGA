@@ -17,7 +17,7 @@ from utils.graphics_utils import getProjectionMatrix
 
 from seaga.gcds.consistency import imggrid
 from seaga.io import load_tensor as read
-from seaga.paths import NATIVE
+from seaga.native import load_library
 from seaga.rendering.splat import Paint, network
 from seaga.training.medium import Medium
 from seaga.wptf.fusion import Detail
@@ -76,7 +76,7 @@ class Lookup:
         self.bias = net.mean.flatten().contiguous()
         self.scale = net.sd.reciprocal().flatten().contiguous()
         self.stream = torch.cuda.current_stream().cuda_stream
-        self.fn = ct.CDLL(str(NATIVE / 'lookup.so')).project
+        self.fn = load_library('lookup').project
         self.fn.argtypes = [CP, ct.c_int, ct.c_int, ct.c_float, ct.c_float] + [CP] * 9
         self.fn.restype = ct.c_int
         self.u = torch.empty((1, *field.hw, 32), dtype=torch.float16, device='cuda')
@@ -119,18 +119,18 @@ class Scene(Detail):
         inp = torch.cat((dirs, dirs.square(), dirs * dirs.roll(1, -1), xy.expand_as(dirs[..., :2]), rr.expand_as(dirs[..., :1])), -1)
         out = m.water(inp)
         self.field = torch.cat([torch.sigmoid(out[..., :3]), F.softplus(out[..., 3:])], 3).permute(0, 3, 1, 2).contiguous()
-        self.adjust = ct.CDLL(str(NATIVE / 'field.so')).confidence
+        self.adjust = load_library('field').confidence
         self.adjust.argtypes = [CP] * 3
         self.adjust.restype = ct.c_int
         self.projector = Lookup(b, network(folder / 'head.pt'))
         self.feats = 32
-        self.mix = ct.CDLL(str(NATIVE / 'mix.so')).decode_texture
+        self.mix = load_library('mix').decode_texture
         self.mix.argtypes = [CP] + [ct.c_int] * 3 + [CP] * 7
         self.mix.restype = ct.c_int
         self.tune(folder / 'response.json', cfg['trust'])
         h, w = b.hw
         self.temp4 = torch.empty((h // 4, w // 4, 4), device='cuda')
-        self.edge = ct.CDLL(str(NATIVE / 'rim.so')).extend
+        self.edge = load_library('rim').extend
         self.edge.argtypes = 2 * [ct.c_int] + 3 * [ct.c_float] + 4 * [CP]
         self.edge.restype = ct.c_int
         self.proj = getProjectionMatrix(znear=.01, zfar=100., fovX=2 * math.atan(1 / b.fx), fovY=2 * math.atan(1 / b.fy)).T.cuda()

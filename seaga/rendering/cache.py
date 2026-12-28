@@ -7,7 +7,7 @@ from types import SimpleNamespace as NS
 import numpy as np
 import torch
 
-from seaga.paths import NATIVE
+from seaga.native import load_library
 from seaga.rendering.renderer import Scene, Lookup, LocalField
 from seaga.wptf.weights import table
 
@@ -99,8 +99,7 @@ class Fast(Scene):
             self.certain = self.coef.copy()
         op = self.projector
         op.__class__ = Index
-        kernel = 'resident.so'
-        fn = ct.CDLL(str(NATIVE / kernel)).project
+        fn = load_library('resident').project
         fn.argtypes = op.fn.argtypes
         fn.restype = ct.c_int
         op.fn = fn
@@ -116,8 +115,7 @@ class Fast(Scene):
     def renderer(self, mode):
         if mode not in ("original", "warp"):
             raise ValueError(f"Unexpected SeaGA rasterizer: {mode}")
-        dll = NATIVE / "surface.so" if mode == "original" else NATIVE / "raster_warp.so"
-        mod = ct.CDLL(str(dll))
+        mod = load_library('surface' if mode == 'original' else 'raster_warp')
         self.splat.fn, fn = mod.paint, self.splat.fn
         self.splat.fn.argtypes = fn.argtypes
         self.splat.fn.restype = ct.c_int

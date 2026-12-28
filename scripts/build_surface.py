@@ -1,14 +1,12 @@
 """Build SeaGA inference rasterizers from a temporary copy of the reference sources."""
 import argparse
-import os
 from pathlib import Path
 import shutil
-import subprocess
 from tempfile import TemporaryDirectory
 
+from native_build import ROOT, compile_shared, library_path
 
-ROOT = Path(__file__).resolve().parents[1]
-NATIVE = ROOT / 'seaga' / 'native'
+EXPORTS = {'surface': ('paint', 'emission'), 'raster_warp': ('paint',)}
 SRC = ROOT / 'third_party' / 'extensions' / 'diff-gaussian-rasterization'
 
 TILE_TEST = r"""
@@ -84,14 +82,14 @@ def patch_surface(temp):
     orig = SRC / 'cuda_rasterizer'
     for name in ('config.h', 'auxiliary.h', 'rasterizer.h', 'rasterizer_impl.h', 'forward.h', 'backward.h'):
         shutil.copy2(orig / name, temp / name)
-    forward = (orig / 'forward.cu').read_text()
-    host, marker, _ = (orig / 'rasterizer_impl.cu').read_text().partition(
+    forward = (orig / 'forward.cu').read_text(encoding='utf8')
+    host, marker, _ = (orig / 'rasterizer_impl.cu').read_text(encoding='utf8').partition(
         'void CudaRasterizer::Rasterizer::backward')
     if not marker:
         raise ValueError('Unexpected 3DGS rasterizer implementation')
     # Both translation units must use the same tile predicate.
     header = temp / 'auxiliary.h'
-    header.write_text(header.read_text() + '\n' + TILE_TEST)
+    header.write_text(header.read_text(encoding='utf8') + '\n' + TILE_TEST, encoding='utf8')
     # Update both allocation and emission in lock-step.
     old='tiles_touched[idx] = (rect_max.y - rect_min.y) * (rect_max.x - rect_min.x);'
     assert old in forward
@@ -115,30 +113,26 @@ def patch_surface(temp):
     return forward, host + RENDER
 
 
-def build(output, extra_patch=None):
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--check', action='store_true', help='Validate generated sources without nvcc')
-    args = parser.parse_args()
-    arch = os.environ.get('CUDA_ARCH', '86')
-    if not (arch.isascii() and arch.isdigit() and 2 <= len(arch) <= 3 and arch[0] != '0'):
-        parser.error('Expected a numeric CUDA_ARCH, e.g. 86, 89 or 90')
+def build(name, extra_patch=None, *, check=False):
     with TemporaryDirectory(prefix='seaga_raster_') as directory:
         temp = Path(directory)
         forward, host = patch_surface(temp)
         if extra_patch is not None:
             forward, host = extra_patch(forward, host)
-        (temp / 'forward.cu').write_text(forward)
-        (temp / 'render.cu').write_text(host)
-        if args.check:
-            print(f'Inference source and patch checks passed: {output.name}')
+        sources = [temp / 'forward.cu', temp / 'render.cu']
+        sources[0].write_text(forward, encoding='utf8')
+        sources[1].write_text(host, encoding='utf8')
+        if check:
+            print('Inference source and patch checks passed:', library_path(name).name)
             return
-        subprocess.run([
-            'nvcc', '-O3', f'-arch=sm_{arch}', '--shared', '-Xcompiler', '-fPIC', '-std=c++14',
-            '-I', str(SRC / 'third_party/glm'), str(temp / 'forward.cu'), str(temp / 'render.cu'),
-            '-o', str(output),
-        ], check=True)
-    print('Compiled', output)
+        compile_shared(name, sources, EXPORTS[name], ['-std=c++14', '-I', str(SRC / 'third_party/glm')])
+
+
+def main(name, extra_patch=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--check', action='store_true', help='Validate generated sources without nvcc')
+    build(name, extra_patch, check=parser.parse_args().check)
 
 
 if __name__ == '__main__':
-    build(NATIVE / 'surface.so')
+    main('surface')

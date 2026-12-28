@@ -11,7 +11,8 @@ import torch
 from torch.nn import functional as F
 
 from seaga.io import js, sha, load_tensor as read, save_tensor as save
-from seaga.paths import NATIVE, paths_for
+from seaga.native import load_library
+from seaga.paths import paths_for
 from seaga.wptf.weights import table
 
 
@@ -80,7 +81,7 @@ def fit(n, phase):
     assert photos.dtype == torch.uint8 and photos.shape == (extent, H, W, 4)
     assert depth.dtype == torch.float16 and depth.shape == (extent, H, W)
     fx, fy = float(data['fx']), float(data['fy'])
-    solver = ct.CDLL(str(NATIVE / 'fit.so')).solve
+    solver = load_library('fit').solve
     solver.argtypes = [ct.c_int] * 2 + [ct.c_float] * 2 + [ct.c_int] + [ct.c_void_p] * 3 + [ct.c_float] * 2 + [ct.c_void_p]
     solver.restype = ct.c_int
     fitted = torch.empty((4, H, W), device='cuda')

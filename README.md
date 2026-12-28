@@ -6,9 +6,10 @@ The repository includes the complete implementation of SeaGA, CUDA kernels and b
 
 ## Quick start
 
-Run commands from the directory containing `build.sh`. The following checks work without a GPU.
+Run commands from the repository root on Linux or Windows x64. The following checks work without a GPU.
 
 ```bash
+python scripts/build.py --check
 python -m seaga --help
 python -m seaga --dry-run all
 ```
@@ -17,16 +18,21 @@ The dry run lists the stages of a fresh run.
 
 ## Build
 
-The reference environment uses Linux, Python 3.10, PyTorch 2.1.2, torchvision 0.16.2, CUDA Toolkit 11.8 and an RTX A6000. Install a compatible C++ compiler and make sure `nvcc` is on the search path.
+Use Python 3.10, an NVIDIA GPU and CUDA Toolkit 11.8 with `nvcc` on `PATH`. The reference experiments used Linux and an RTX A6000.
 
-```bash
+- **Windows x64** — Install Visual Studio 2019 Build Tools with Desktop development with C++ and the Windows SDK. Open the **x64 Native Tools Command Prompt**, activate your Python environment and check that `where cl` and `where nvcc` find both compilers. Use short ASCII paths for the checkout and data, and an NTFS volume for outputs so hard links work.
+- **Linux** — Install a CUDA-compatible GCC/G++ toolchain. The original `bash build.sh --extensions` command also works.
+
+Run these commands on either platform.
+
+```text
 python -m pip install torch==2.1.2 torchvision==0.16.2 --index-url https://download.pytorch.org/whl/cu118
 python -m pip install -r requirements.txt
-CUDA_ARCH=86 bash build.sh --extensions
+python scripts/build.py --extensions
 python -m seaga.training.water_ops
 ```
 
-Set `CUDA_ARCH` to the compute capability of the target GPU with the decimal point removed. The default is `86`. The build reuses existing binaries. Use a clean build directory and a matching Python environment when changing GPU architectures or PyTorch builds.
+The default GPU compute capability is 8.6. For a different target, set `CUDA_ARCH` before building, for example `set CUDA_ARCH=89` in Windows CMD or `export CUDA_ARCH=89` in Bash for 8.9. The build reuses binaries. Use separate clean checkouts and Python environments when switching operating systems, GPU architectures or PyTorch builds.
 
 The `--extensions` flag installs missing copies of simple-knn, fused-ssim and diff-gaussian-rasterization from [third_party/extensions](third_party/extensions). The build then compiles SeaGA's kernels and its local tile rasterizer. The last command checks the fused water operator and gradients on synthetic GPU inputs.
 
@@ -47,10 +53,20 @@ Set `DEPTH_ANYTHING_V2` to a Depth Anything V2 checkout containing `depth_anythi
 
 Replace the sample paths with the dataset roots. The first shared fit uses all five scenes. The `all` command runs preparation, shared fitting, final training, export and evaluation.
 
+**Linux (Bash)**
+
 ```bash
 export CUDA_VISIBLE_DEVICES=0
 export DEPTH_ANYTHING_V2=/path/to/Depth-Anything-V2
 python -m seaga all --sea-raw /data/SeaThru-NeRF --salt-raw /data/SaltPond
+```
+
+**Windows (CMD)**
+
+```bat
+set "CUDA_VISIBLE_DEVICES=0"
+set "DEPTH_ANYTHING_V2=D:\Depth-Anything-V2"
+python -m seaga all --sea-raw D:\data\SeaThru-NeRF --salt-raw D:\data\SaltPond
 ```
 
 To run individual stages, use the same output root throughout. Once the shared parameters are available, choose one or more scenes for training and evaluation.
@@ -70,7 +86,7 @@ python -m seaga verify Panama saltpond
 | `shared` | Fit 7,000-step auxiliary geometry for each scene. Learn the texture head and frequency response on training-side views. Save shared parameters under `shared/`. |
 | `train` | Optimize final geometry, fit the local surface representation and export `models/<scene>/`. |
 | `eval` | Save floating-point predictions and `metrics/<scene>/metrics.json`. The first three scores are PSNR, SSIM and VGG LPIPS with inputs scaled to [−1, 1]. |
-| `time` | Measure 20 rendering passes after warm-up and save `timing/<scene>/timing.json`. This command also uses `nvidia-smi`. |
+| `time` | Measure 20 rendering passes after warm-up and save `timing/<scene>/timing.json`. GPU sharing is recorded as `null` when Windows drivers do not report the process to `nvidia-smi`. |
 | `verify` | Render in an isolated process and compare against saved predictions. See `verification/<scene>/verify.json` and `preview.png`. |
 
 **Data split.** Every eighth sorted image is reserved for testing. The auxiliary models withhold additional cameras from the training split. Across the five scenes, 32 of these views train a calibration head and five calibrate the detail gains. All 37 then train the deployment head. Both heads train for eight epochs. This calibration is part of the main training pipeline.

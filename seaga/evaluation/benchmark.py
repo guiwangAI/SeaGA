@@ -108,10 +108,19 @@ def quality(d, folder, stamp):
 
 def processes():
     # Find this CUDA process by UUID, even if CUDA and nvidia-smi disagree on ordinals.
-    raw = subprocess.check_output(['nvidia-smi', '--query-compute-apps=gpu_uuid,pid',
-                                   '--format=csv,noheader,nounits'], text=True)
+    try:
+        raw = subprocess.check_output(['nvidia-smi', '--query-compute-apps=gpu_uuid,pid',
+                                       '--format=csv,noheader,nounits'], text=True)
+    except (FileNotFoundError, subprocess.CalledProcessError):
+        if os.name != 'nt':
+            raise
+        return None, None
     rows = [tuple(x.strip() for x in s.split(',')) for s in raw.splitlines() if ',' in s]
-    uid, = {u for u, pid in rows if pid == str(os.getpid())}
+    devices = {u for u, pid in rows if pid == str(os.getpid())}
+    if not devices and os.name == 'nt':
+        # Some Windows drivers omit the process table. Sharing is unknown.
+        return None, None
+    uid, = devices
     return uid, sorted(int(pid) for u, pid in rows if u == uid and pid.isdigit() and int(pid) != os.getpid())
 
 
@@ -136,12 +145,14 @@ def timing(d, folder, stamp):
     row.update(stamp)
     del net
     post_uid, after = processes()
-    check(uid == post_uid, 'CUDA device mismatch')
+    if uid is not None and post_uid is not None:
+        check(uid == post_uid, 'CUDA device mismatch')
+    shared = bool(before or after) if before is not None and after is not None else None
     vals = np.asarray(list(row['ms'].values()))
     check(vals.shape == (len(d.held), LOOPS) and np.isfinite(vals).all() and vals.min() > 0, TAG)
     row.update(name=d.name, method=TAG, loops=LOOPS, p95=float(np.percentile(vals, 95)),
-               fps=1000. / row['median_ms'], split=d.split, hw=d.meta['hw'], shared=bool(before or after),
-               gpu=os.getenv('CUDA_VISIBLE_DEVICES', '0'), uuid=uid, device=torch.cuda.get_device_name(),
+               fps=1000. / row['median_ms'], split=d.split, hw=d.meta['hw'], shared=shared,
+               gpu=os.getenv('CUDA_VISIBLE_DEVICES', '0'), uuid=uid or post_uid, device=torch.cuda.get_device_name(),
                pids_before=before, pids_after=after, pid=os.getpid())
     save(path, row)
     print('time', TAG, d.name, round(row['median_ms'], 4), 'ms', round(row['peak_MiB'], 1),
