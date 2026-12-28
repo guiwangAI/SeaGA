@@ -1,0 +1,17 @@
+# Reference environment: Python 3.10. Install CUDA PyTorch and torchvision first.
+torch==2.1.2
+torchvision==0.16.2
+numpy==1.26.4
+plyfile==1.1.3
+Pillow>=10
+opencv-python-headless==4.11.0.86
+
+# Native extensions
+ninja
+setuptools<81
+wheel
+
+# Preprocessing and external depth model
+tqdm>=4.65
+matplotlib
+scipy
