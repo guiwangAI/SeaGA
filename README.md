@@ -2,14 +2,6 @@
 
 [Build](#build) · [Data](#data) · [Training](#train-and-evaluate) · [Rendering](#render-a-camera-pose)
 
-SeaGA reconstructs underwater scenes from posed photographs and renders novel views. It uses covisibility to seed the Gaussian cloud, round-trip reprojection to weight depth supervision, and water-path differences to fuse texture detail across views.
-
-| Component | Implementation | Role |
-| --- | --- | --- |
-| **CPCD** · Covisibility-Guided Point Cloud Densification | [Block matching](seaga/cpcd/blocks.py) · [Initialization](seaga/cpcd/initialization.py) | Select covisible cameras, backproject confident matches and merge the new points with the COLMAP cloud. |
-| **GCDS** · Geometric Consistency-Guided Depth Supervision | [Stereo](seaga/gcds/stereo.py) · [Consistency](seaga/gcds/consistency.py) · [Alignment](seaga/gcds/depth_prior.py) · [Loss](seaga/gcds/supervision.py) | Measure bidirectional reprojection error, align a monocular prior to stereo estimates and supervise rendered inverse depth. |
-| **WPTF** · Water-Path-Aware Texture Fusion | [Surfaces](seaga/wptf/surfaces.py) · [Water path](seaga/wptf/water_path.py) · [Fusion](seaga/wptf/fusion.py) | Encode high-frequency residuals on local surfaces and combine projected features using geometric support and differences in light path length. |
-
 The repository includes the complete implementation of SeaGA, CUDA kernels and build scripts. Supply the datasets, external network weights and any trained scene models separately.
 
 ## Quick start
