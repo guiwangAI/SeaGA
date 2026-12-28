@@ -45,7 +45,7 @@ Each scene needs a COLMAP model with `cameras.bin`, `images.bin` and `points3D.b
 | Dataset | Input relative to the supplied root | Camera | Final iterations |
 | --- | --- | --- | ---: |
 | SeaThru-NeRF | `<scene>/images_wb/*.png` and `<scene>/sparse/0/` | One OPENCV camera per scene | 30,000 |
-| SaltPond | `rgb/*.png` and `sparse/0/` | One centered PINHOLE camera, 260 registered images | 20,000 |
+| SaltPond | `rgb/*.png` and `sparse/0/` | One centered PINHOLE camera, 260 registered images | 30,000 |
 
 Use the dataset spellings `Curasao`, `IUI3-RedSea`, `JapaneseGradens-RedSea` and `Panama`. The SaltPond scene identifier is `saltpond`. Its prepared images are at most 1600 pixels wide.
 

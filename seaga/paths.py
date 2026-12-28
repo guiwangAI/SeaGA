@@ -28,7 +28,7 @@ def steps_for(scene, phase):
         return 7_000
     if phase != 'final':
         raise ValueError(f'Unknown phase {phase!r}')
-    return 20_000 if scene == 'saltpond' else 30_000
+    return 30_000
 
 
 def home(scene):
